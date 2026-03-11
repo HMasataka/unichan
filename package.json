@@ -1,0 +1,16 @@
+{
+  "name": "com.hmasataka.unichan",
+  "version": "0.1.0",
+  "displayName": "Unichan - MCP Server for Unity",
+  "description": "Embedded MCP (Model Context Protocol) server for Unity Editor. Enables AI agents like Claude Code to control Unity scenes via Streamable HTTP.",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.0.2"
+  },
+  "keywords": ["mcp", "ai", "claude", "editor"],
+  "author": {
+    "name": "HMasataka",
+    "url": "https://github.com/HMasataka"
+  },
+  "license": "MIT"
+}

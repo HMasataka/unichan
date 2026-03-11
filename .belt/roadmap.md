@@ -42,9 +42,9 @@ unichan/
 **ゴール**: Claude Code から unichan に接続し、ping が返る。SDK 互換性を判定し以降の方針を確定。
 **完動品としての価値**: MCP 接続の実証。SDK 利用可否判定により残り全工程の見積もりが確定する。
 
-- [ ] Task 0.1: UPM パッケージの骨格作成 — `package.json`, `Unichan.Editor.asmdef`, ディレクトリ構造を作成。Unity 2022.3 LTS でインポート・コンパイル可能な状態にする
-- [ ] Task 0.2: MCP C# SDK の Unity 互換性検証 — ModelContextProtocol.Core 1.1.0 と全依存 DLL を Plugins/ に配置し Unity 2022.3 でコンパイル可否を確認。HostBuilder パターンの統合可否を検証。結果に応じてフォールバック方針を決定（依存: Task 0.1）
-- [ ] Task 0.3: 最小 HTTP サーバー + ping Tool — `HttpListener` ベースの Streamable HTTP エンドポイント (`POST /mcp`) で `initialize`, `initialized`, `ping`, `tools/list` に応答。`[InitializeOnLoad]` で自動起動。デフォルトポート 8090。Task 0.2 の結果に応じて SDK ベースまたは自前実装。後続タスクの API インターフェース (`IMcpTool`, `ToolRegistry`) は SDK/自前実装いずれでも同一とする（依存: Task 0.1, Task 0.2）
+- [x] Task 0.1: UPM パッケージの骨格作成 — `package.json`, `Unichan.Editor.asmdef`, ディレクトリ構造を作成。Unity 2022.3 LTS でインポート・コンパイル可能な状態にする
+- [x] Task 0.2: MCP C# SDK の Unity 互換性検証 — ModelContextProtocol.Core 1.1.0 と全依存 DLL を Plugins/ に配置し Unity 2022.3 でコンパイル可否を確認。HostBuilder パターンの統合可否を検証。結果に応じてフォールバック方針を決定（依存: Task 0.1）
+- [x] Task 0.3: 最小 HTTP サーバー + ping Tool — `HttpListener` ベースの Streamable HTTP エンドポイント (`POST /mcp`) で `initialize`, `initialized`, `ping`, `tools/list` に応答。`[InitializeOnLoad]` で自動起動。デフォルトポート 8090。Task 0.2 の結果に応じて SDK ベースまたは自前実装。後続タスクの API インターフェース (`IMcpTool`, `ToolRegistry`) は SDK/自前実装いずれでも同一とする（依存: Task 0.1, Task 0.2）
 
 > **判定基準**: `claude mcp add --transport http unichan http://localhost:8090/mcp` で接続し、ping が応答すること。Streamable HTTP が動作しない場合は SSE フォールバック (Task 4.2) を前倒しする。
 
