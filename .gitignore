@@ -1,0 +1,3 @@
+.belt/*
+!.belt/roadmap.md
+!.belt/spec.md
