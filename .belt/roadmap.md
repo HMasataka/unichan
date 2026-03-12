@@ -78,9 +78,9 @@ unichan/
 **ゴール**: 大規模シーン (10,000 GO) でのパフォーマンス要件達成。レート制限、操作ログ、エラーハンドリング強化。
 **完動品としての価値**: プロダクション品質の MCP Server。大規模プロジェクトでも安定して使用可能。
 
-- [ ] Task 3.1: パフォーマンス最適化 — `get_hierarchy` で 10,000 GO / 5秒以内を検証・達成。`StringBuilder` 直接構築、depth 制限、ページネーション最適化。テスト用シーンの自動生成スクリプトを含む。Stopwatch で計測しログ出力（依存: Task 1.4）
-- [ ] Task 3.2: レート制限と操作ログ — `SlidingWindowRateLimiter` で 100ops/s 制限。超過時は JSON-RPC エラー (-32005)。全リクエスト/レスポンスをタイムスタンプ付きで `Debug.Log` + ファイルログに記録（依存: Task 0.3）
-- [ ] Task 3.3: エラーハンドリング強化 — 全 Tool のエラーパスをレビュー。`retryable` フラグの適切な設定。Prefab Isolation モード中の警告。巨大 SerializedProperty ツリーのページネーション検証（依存: Task 2.1, Task 2.2, Task 2.3）
+- [x] Task 3.1: パフォーマンス最適化 — `get_hierarchy` で 10,000 GO / 5秒以内を検証・達成。`StringBuilder` 直接構築、depth 制限、ページネーション最適化。テスト用シーンの自動生成スクリプトを含む。Stopwatch で計測しログ出力（依存: Task 1.4）
+- [x] Task 3.2: レート制限と操作ログ — `SlidingWindowRateLimiter` で 100ops/s 制限。超過時は JSON-RPC エラー (-32005)。全リクエスト/レスポンスをタイムスタンプ付きで `Debug.Log` + ファイルログに記録（依存: Task 0.3）
+- [x] Task 3.3: エラーハンドリング強化 — 全 Tool のエラーパスをレビュー。`retryable` フラグの適切な設定。Prefab Isolation モード中の警告。巨大 SerializedProperty ツリーのページネーション検証（依存: Task 2.1, Task 2.2, Task 2.3）
 
 > **スコープ外の明示**: 「ファイルシステム操作のプロジェクト内限定（サンドボックス）」は、現スコープの Tool がファイルシステム書き込みを行わないため将来バージョンで実装する。
 
