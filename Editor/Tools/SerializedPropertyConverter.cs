@@ -192,10 +192,17 @@ namespace Unichan.Editor.Tools
                 case SerializedPropertyType.Generic:
                     if (property.isArray)
                     {
+                        const int maxArrayElements = 100;
                         var arr = new JArray();
-                        for (int i = 0; i < property.arraySize; i++)
+                        var totalElements = property.arraySize;
+                        var limit = totalElements <= maxArrayElements ? totalElements : maxArrayElements;
+                        for (int i = 0; i < limit; i++)
                         {
                             arr.Add(ToJToken(property.GetArrayElementAtIndex(i), currentDepth + 1, maxDepth));
+                        }
+                        if (totalElements > maxArrayElements)
+                        {
+                            arr.Add(new JValue($"<truncated: {totalElements - maxArrayElements} more elements>"));
                         }
                         return arr;
                     }

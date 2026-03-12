@@ -101,6 +101,12 @@ namespace Unichan.Editor.Tools
                 ["newParentInstanceId"] = newParentInstanceIdValue
             };
 
+            var prefabWarning = PrefabStageDetector.GetWarningIfPrefabStage();
+            if (prefabWarning != null)
+            {
+                resultData["warning"] = prefabWarning;
+            }
+
             var content = new JArray
             {
                 new JObject

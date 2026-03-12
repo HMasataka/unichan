@@ -96,6 +96,12 @@ namespace Unichan.Editor.Tools
                 ["alreadyExisted"] = false
             };
 
+            var prefabWarning = PrefabStageDetector.GetWarningIfPrefabStage();
+            if (prefabWarning != null)
+            {
+                resultData["warning"] = prefabWarning;
+            }
+
             var content = new JArray
             {
                 new JObject

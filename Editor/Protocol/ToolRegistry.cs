@@ -33,10 +33,18 @@ namespace Unichan.Editor.Protocol
         public JArray Content { get; }
         public bool IsError { get; }
 
+        /// <summary>
+        /// Indicates whether the client may retry the request.
+        /// null means unspecified (v0.4 default for tool-level errors).
+        /// Protocol-level errors (EditorStateGuard, Timeout, RateLimit) use CreateRetryableErrorResponse instead.
+        /// </summary>
+        public bool? Retryable { get; }
+
         public ToolResult(JArray content, bool isError = false)
         {
             Content = content;
             IsError = isError;
+            Retryable = null;
         }
     }
 

@@ -94,6 +94,12 @@ namespace Unichan.Editor.Tools
                 ["gameObjectInstanceId"] = go.GetInstanceID()
             };
 
+            var prefabWarning = PrefabStageDetector.GetWarningIfPrefabStage();
+            if (prefabWarning != null)
+            {
+                resultData["warning"] = prefabWarning;
+            }
+
             var content = new JArray
             {
                 new JObject

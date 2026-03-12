@@ -70,6 +70,12 @@ namespace Unichan.Editor.Tools
                 ["newName"] = go.name
             };
 
+            var prefabWarning = PrefabStageDetector.GetWarningIfPrefabStage();
+            if (prefabWarning != null)
+            {
+                resultData["warning"] = prefabWarning;
+            }
+
             var content = new JArray
             {
                 new JObject
