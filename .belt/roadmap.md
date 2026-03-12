@@ -89,9 +89,9 @@ unichan/
 **ゴール**: UPM パッケージとして配布可能。Settings UI でサーバー管理可能。SSE フォールバック利用可能。
 **完動品としての価値**: ユーザーが UPM でインストールし、設定 UI で管理し、Claude Code と接続して Unity シーンを AI 操作できる完成品。
 
-- [ ] Task 4.1: UnichanSettings と Project Settings UI — `ScriptableSingleton<UnichanSettings>` でポート番号・自動起動・ログレベルを管理。`SettingsProvider` で Project Settings > Unichan に UI 表示。サーバー起動/停止、接続状態表示、認証トークンコピーボタン。`AuthTokenManager` (Task 1.2) と `ServerLifecycleManager` (Task 1.5) を利用する（依存: Task 1.5）
-- [ ] Task 4.2: SSE トランスポートのフォールバック — `/sse` (GET) + `/message` (POST) の2エンドポイントを追加。`claude mcp add --transport sse` での接続に対応。Streamable HTTP と SSE の同時利用可能（依存: Task 0.3）
-- [ ] Task 4.3: UPM パッケージ配布準備 — `CHANGELOG.md`, `LICENSE`, `README.md` 整備。Git URL インストール手順、`claude mcp add` 設定手順（認証トークン指定含む）、利用可能 Tool 一覧をドキュメント化（依存: 全タスク完了後）
+- [x] Task 4.1: UnichanSettings と Project Settings UI — `ScriptableSingleton<UnichanSettings>` でポート番号・自動起動・ログレベルを管理。`SettingsProvider` で Project Settings > Unichan に UI 表示。サーバー起動/停止、接続状態表示、認証トークンコピーボタン。`AuthTokenManager` (Task 1.2) と `ServerLifecycleManager` (Task 1.5) を利用する（依存: Task 1.5）
+- [x] Task 4.2: SSE トランスポートのフォールバック — `/sse` (GET) + `/message` (POST) の2エンドポイントを追加。`claude mcp add --transport sse` での接続に対応。Streamable HTTP と SSE の同時利用可能（依存: Task 0.3）
+- [x] Task 4.3: UPM パッケージ配布準備 — `CHANGELOG.md`, `LICENSE`, `README.md` 整備。Git URL インストール手順、`claude mcp add` 設定手順（認証トークン指定含む）、利用可能 Tool 一覧をドキュメント化（依存: 全タスク完了後）
 
 ## タスク依存関係
 
