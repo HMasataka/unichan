@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using Unichan.Editor.Config;
 using Unichan.Editor.Protocol;
 using Unichan.Editor.Security;
 using Unichan.Editor.Tools;
@@ -20,6 +21,7 @@ namespace Unichan.Editor.Server
         private static HttpTransportServer _server;
         private static MainThreadDispatcher _dispatcher;
         private static RequestLogger _logger;
+        private static AuthTokenManager _authManager;
         private static CancellationTokenSource _retryCts;
         private static int _currentPort;
 
@@ -32,14 +34,28 @@ namespace Unichan.Editor.Server
 
         private static readonly int[] RetryDelaysMs = { 0, 1000, 2000, 4000 };
 
+        internal static bool IsRunning => _server != null && _server.IsRunning;
+
+        internal static int CurrentPort => _currentPort;
+
+        internal static string GetAuthToken() => _authManager?.GetToken();
+
+        internal static void SetLogLevel(Config.LogLevel level)
+        {
+            if (_logger != null)
+                _logger.CurrentLogLevel = level;
+        }
+
         static ServerLifecycleManager()
         {
+            MigrateFromEditorPrefs();
+
             AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
             AssemblyReloadEvents.afterAssemblyReload += OnAfterAssemblyReload;
 
-            if (EditorPrefs.GetBool(AutoStartPrefKey, true))
+            if (UnichanSettings.instance.AutoStart)
             {
-                EditorApplication.delayCall += () => StartServerWithRetry(HttpTransportServer.DefaultPort);
+                EditorApplication.delayCall += () => StartServerWithRetry(UnichanSettings.instance.Port);
             }
         }
 
@@ -52,7 +68,7 @@ namespace Unichan.Editor.Server
                 return;
             }
 
-            StartServerWithRetry(HttpTransportServer.DefaultPort);
+            StartServerWithRetry(UnichanSettings.instance.Port);
         }
 
         [MenuItem("Window/Unichan/Stop Server")]
@@ -74,8 +90,8 @@ namespace Unichan.Editor.Server
 
             if (_server != null && _server.IsRunning)
             {
-                EditorPrefs.SetBool(WasRunningPrefKey, true);
-                EditorPrefs.SetInt(PortPrefKey, _currentPort);
+                SessionState.SetBool(WasRunningPrefKey, true);
+                SessionState.SetInt(PortPrefKey, _currentPort);
             }
 
             // Graceful shutdown sequence
@@ -98,15 +114,17 @@ namespace Unichan.Editor.Server
                 _server.Dispose();
                 _server = null;
             }
+
+            _authManager = null;
         }
 
         private static void OnAfterAssemblyReload()
         {
-            if (!EditorPrefs.GetBool(WasRunningPrefKey, false))
+            if (!SessionState.GetBool(WasRunningPrefKey, false))
                 return;
 
-            EditorPrefs.DeleteKey(WasRunningPrefKey);
-            var port = EditorPrefs.GetInt(PortPrefKey, HttpTransportServer.DefaultPort);
+            SessionState.SetBool(WasRunningPrefKey, false);
+            var port = SessionState.GetInt(PortPrefKey, UnichanSettings.instance.Port);
 
             EditorApplication.delayCall += () => StartServerWithRetry(port);
         }
@@ -183,8 +201,8 @@ namespace Unichan.Editor.Server
         private static void StartServer(int port)
         {
             // 1. AuthTokenManager
-            var authManager = new AuthTokenManager();
-            authManager.Initialize();
+            _authManager = new AuthTokenManager();
+            _authManager.Initialize();
 
             // 2. MainThreadDispatcher
             _dispatcher = new MainThreadDispatcher();
@@ -222,7 +240,7 @@ namespace Unichan.Editor.Server
             protocolHandler.RegisterHandlers(router);
 
             // 8. HttpTransportServer (with auth)
-            _server = new HttpTransportServer(port, router, authManager);
+            _server = new HttpTransportServer(port, router, _authManager);
             _server.Start();
 
             if (!_server.IsRunning)
@@ -233,7 +251,7 @@ namespace Unichan.Editor.Server
             _currentPort = port;
 
             // Write auth file for Claude Code to discover
-            authManager.WriteAuthFile(port);
+            _authManager.WriteAuthFile(port);
         }
 
         private static void CleanupFailedStart()
@@ -255,6 +273,8 @@ namespace Unichan.Editor.Server
                 try { _server.Dispose(); } catch { /* ignore */ }
                 _server = null;
             }
+
+            _authManager = null;
         }
 
         private static void CancelRetry()
@@ -274,7 +294,7 @@ namespace Unichan.Editor.Server
             }
         }
 
-        private static void ShutdownServer()
+        internal static void ShutdownServer()
         {
             CancelRetry();
 
@@ -297,7 +317,30 @@ namespace Unichan.Editor.Server
                 _server = null;
             }
 
+            _authManager = null;
             _currentPort = 0;
+        }
+
+        private static void MigrateFromEditorPrefs()
+        {
+            if (EditorPrefs.GetBool("unichan_settings_migrated", false))
+                return;
+
+            var settings = UnichanSettings.instance;
+
+            if (EditorPrefs.HasKey(AutoStartPrefKey))
+            {
+                settings.AutoStart = EditorPrefs.GetBool(AutoStartPrefKey, true);
+                EditorPrefs.DeleteKey(AutoStartPrefKey);
+            }
+
+            if (EditorPrefs.HasKey(PortPrefKey))
+            {
+                settings.Port = EditorPrefs.GetInt(PortPrefKey, HttpTransportServer.DefaultPort);
+                EditorPrefs.DeleteKey(PortPrefKey);
+            }
+
+            EditorPrefs.SetBool("unichan_settings_migrated", true);
         }
     }
 }

@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Unichan.Editor.Config;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -25,6 +26,8 @@ namespace Unichan.Editor.Server
         private readonly BlockingCollection<string> _queue;
         private readonly Thread _writerThread;
         private volatile bool _disposed;
+
+        internal Config.LogLevel CurrentLogLevel { get; set; } = Config.LogLevel.Info;
 
         /// <summary>
         /// Creates a RequestLogger that writes to the default log file path:
@@ -59,9 +62,16 @@ namespace Unichan.Editor.Server
         /// </summary>
         public void LogRequest(string toolName, JObject args)
         {
+            if (CurrentLogLevel < Config.LogLevel.Info)
+                return;
+
             var keys = args != null ? string.Join(",", args.Properties().Select(p => p.Name)) : "";
-            var message = $"[unichan:log] tools/call {toolName} args=[{keys}]";
-            Debug.Log(message);
+
+            if (CurrentLogLevel >= Config.LogLevel.Verbose)
+            {
+                var message = $"[unichan:log] tools/call {toolName} args=[{keys}]";
+                Debug.Log(message);
+            }
 
             var entry = BuildJsonEntry("request", toolName, new JObject
             {
@@ -76,8 +86,14 @@ namespace Unichan.Editor.Server
         /// </summary>
         public void LogResponse(string toolName, long elapsedMs)
         {
-            var message = $"[unichan:log] tools/call {toolName} ok {elapsedMs}ms";
-            Debug.Log(message);
+            if (CurrentLogLevel < Config.LogLevel.Info)
+                return;
+
+            if (CurrentLogLevel >= Config.LogLevel.Verbose)
+            {
+                var message = $"[unichan:log] tools/call {toolName} ok {elapsedMs}ms";
+                Debug.Log(message);
+            }
 
             var entry = BuildJsonEntry("response", toolName, new JObject
             {
@@ -93,8 +109,14 @@ namespace Unichan.Editor.Server
         /// </summary>
         public void LogRateLimited(string toolName, long retryAfterMs)
         {
-            var message = $"[unichan:log] tools/call {toolName} rate_limited retryAfterMs={retryAfterMs}";
-            Debug.LogWarning(message);
+            if (CurrentLogLevel == Config.LogLevel.Off)
+                return;
+
+            if (CurrentLogLevel >= Config.LogLevel.Error)
+            {
+                var message = $"[unichan:log] tools/call {toolName} rate_limited retryAfterMs={retryAfterMs}";
+                Debug.LogWarning(message);
+            }
 
             var entry = BuildJsonEntry("rate_limited", toolName, new JObject
             {
