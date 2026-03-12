@@ -224,6 +224,273 @@ namespace Unichan.Editor.Tools
             }
         }
 
+        private const string SupportedTypesMessage =
+            "Supported types: int, float, string, bool, enum, Vector2, Vector3, Vector4, Color";
+
+        /// <summary>
+        /// Sets a SerializedProperty value from a JToken.
+        /// Inverse of ToJToken, supporting 9 property types.
+        /// </summary>
+        public static (bool success, string error) SetValue(SerializedProperty property, JToken value)
+        {
+            if (property == null)
+            {
+                return (false, "Property is null");
+            }
+
+            if (value == null || value.Type == JTokenType.Null)
+            {
+                return (false, "Value is null");
+            }
+
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                    return SetIntValue(property, value);
+
+                case SerializedPropertyType.Float:
+                    return SetFloatValue(property, value);
+
+                case SerializedPropertyType.String:
+                    return SetStringValue(property, value);
+
+                case SerializedPropertyType.Boolean:
+                    return SetBoolValue(property, value);
+
+                case SerializedPropertyType.Enum:
+                    return SetEnumValue(property, value);
+
+                case SerializedPropertyType.Vector2:
+                    return SetVector2Value(property, value);
+
+                case SerializedPropertyType.Vector3:
+                    return SetVector3Value(property, value);
+
+                case SerializedPropertyType.Vector4:
+                    return SetVector4Value(property, value);
+
+                case SerializedPropertyType.Color:
+                    return SetColorValue(property, value);
+
+                default:
+                    return (false, $"Unsupported property type: {property.propertyType}. {SupportedTypesMessage}");
+            }
+        }
+
+        private static (bool success, string error) SetIntValue(SerializedProperty property, JToken value)
+        {
+            try
+            {
+                property.intValue = value.Value<int>();
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, $"Cannot convert value to int: {value}");
+            }
+        }
+
+        private static (bool success, string error) SetFloatValue(SerializedProperty property, JToken value)
+        {
+            float floatVal;
+            try
+            {
+                floatVal = value.Value<float>();
+            }
+            catch (Exception)
+            {
+                return (false, $"Cannot convert value to float: {value}");
+            }
+
+            if (float.IsNaN(floatVal))
+            {
+                return (false, "NaN is not a valid float value");
+            }
+
+            if (float.IsInfinity(floatVal))
+            {
+                return (false, "Infinity is not a valid float value");
+            }
+
+            property.floatValue = floatVal;
+            return (true, null);
+        }
+
+        private static (bool success, string error) SetStringValue(SerializedProperty property, JToken value)
+        {
+            try
+            {
+                property.stringValue = value.Value<string>();
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, $"Cannot convert value to string: {value}");
+            }
+        }
+
+        private static (bool success, string error) SetBoolValue(SerializedProperty property, JToken value)
+        {
+            try
+            {
+                property.boolValue = value.Value<bool>();
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, $"Cannot convert value to bool: {value}");
+            }
+        }
+
+        private static (bool success, string error) SetEnumValue(SerializedProperty property, JToken value)
+        {
+            var enumNames = property.enumNames;
+
+            if (value.Type == JTokenType.String)
+            {
+                var name = value.Value<string>();
+                var index = Array.IndexOf(enumNames, name);
+                if (index < 0)
+                {
+                    var validValues = string.Join(", ", enumNames);
+                    return (false, $"Invalid enum value: '{name}'. Valid values: {validValues}");
+                }
+
+                property.enumValueIndex = index;
+                return (true, null);
+            }
+
+            if (value.Type == JTokenType.Integer)
+            {
+                var index = value.Value<int>();
+                if (index < 0 || index >= enumNames.Length)
+                {
+                    var validValues = string.Join(", ", enumNames);
+                    return (false,
+                        $"Enum index {index} out of range (0-{enumNames.Length - 1}). Valid values: {validValues}");
+                }
+
+                property.enumValueIndex = index;
+                return (true, null);
+            }
+
+            var validNames = string.Join(", ", enumNames);
+            return (false, $"Enum value must be a string (name) or integer (index). Valid values: {validNames}");
+        }
+
+        private static (bool success, string error) SetVector2Value(SerializedProperty property, JToken value)
+        {
+            if (value.Type != JTokenType.Object)
+            {
+                return (false, "Vector2 value must be an object with x, y fields");
+            }
+
+            var obj = (JObject)value;
+            if (obj["x"] == null || obj["y"] == null)
+            {
+                return (false, "Vector2 value must have x and y fields");
+            }
+
+            try
+            {
+                property.vector2Value = new Vector2(
+                    obj["x"].Value<float>(),
+                    obj["y"].Value<float>()
+                );
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, "Cannot convert Vector2 fields to float");
+            }
+        }
+
+        private static (bool success, string error) SetVector3Value(SerializedProperty property, JToken value)
+        {
+            if (value.Type != JTokenType.Object)
+            {
+                return (false, "Vector3 value must be an object with x, y, z fields");
+            }
+
+            var obj = (JObject)value;
+            if (obj["x"] == null || obj["y"] == null || obj["z"] == null)
+            {
+                return (false, "Vector3 value must have x, y, and z fields");
+            }
+
+            try
+            {
+                property.vector3Value = new Vector3(
+                    obj["x"].Value<float>(),
+                    obj["y"].Value<float>(),
+                    obj["z"].Value<float>()
+                );
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, "Cannot convert Vector3 fields to float");
+            }
+        }
+
+        private static (bool success, string error) SetVector4Value(SerializedProperty property, JToken value)
+        {
+            if (value.Type != JTokenType.Object)
+            {
+                return (false, "Vector4 value must be an object with x, y, z, w fields");
+            }
+
+            var obj = (JObject)value;
+            if (obj["x"] == null || obj["y"] == null || obj["z"] == null || obj["w"] == null)
+            {
+                return (false, "Vector4 value must have x, y, z, and w fields");
+            }
+
+            try
+            {
+                property.vector4Value = new Vector4(
+                    obj["x"].Value<float>(),
+                    obj["y"].Value<float>(),
+                    obj["z"].Value<float>(),
+                    obj["w"].Value<float>()
+                );
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, "Cannot convert Vector4 fields to float");
+            }
+        }
+
+        private static (bool success, string error) SetColorValue(SerializedProperty property, JToken value)
+        {
+            if (value.Type != JTokenType.Object)
+            {
+                return (false, "Color value must be an object with r, g, b, a fields");
+            }
+
+            var obj = (JObject)value;
+            if (obj["r"] == null || obj["g"] == null || obj["b"] == null || obj["a"] == null)
+            {
+                return (false, "Color value must have r, g, b, and a fields");
+            }
+
+            try
+            {
+                property.colorValue = new Color(
+                    obj["r"].Value<float>(),
+                    obj["g"].Value<float>(),
+                    obj["b"].Value<float>(),
+                    obj["a"].Value<float>()
+                );
+                return (true, null);
+            }
+            catch (Exception)
+            {
+                return (false, "Cannot convert Color fields to float");
+            }
+        }
+
         /// <summary>
         /// Returns a JArray of field descriptors for a Component's serialized fields.
         /// Each element: {"name": "fieldName", "type": "PropertyType", "value": ...}
