@@ -15,7 +15,7 @@ namespace Unichan.Editor.Protocol
     {
         private const string ProtocolVersion = "2025-03-26";
         private const string ServerName = "unichan";
-        private const string ServerVersion = "0.2.0";
+        private const string ServerVersion = "0.3.0";
 
         private readonly ToolRegistry _toolRegistry;
         private readonly MainThreadDispatcher _dispatcher;

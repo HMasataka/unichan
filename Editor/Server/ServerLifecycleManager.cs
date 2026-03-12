@@ -190,6 +190,18 @@ namespace Unichan.Editor.Server
             var toolRegistry = new ToolRegistry();
             toolRegistry.RegisterExecutable(new GetHierarchyTool());
             toolRegistry.RegisterExecutable(new GetGameObjectInfoTool());
+            // v0.3: GameObjectTools
+            toolRegistry.RegisterExecutable(new CreateGameObjectTool());
+            toolRegistry.RegisterExecutable(new DeleteGameObjectTool());
+            toolRegistry.RegisterExecutable(new RenameGameObjectTool());
+            toolRegistry.RegisterExecutable(new ReparentGameObjectTool());
+            toolRegistry.RegisterExecutable(new DuplicateGameObjectTool());
+            // v0.3: ComponentTools
+            toolRegistry.RegisterExecutable(new AddComponentTool());
+            toolRegistry.RegisterExecutable(new RemoveComponentTool());
+            // v0.3: SerializedFieldTools
+            toolRegistry.RegisterExecutable(new SetSerializedFieldTool());
+            toolRegistry.RegisterExecutable(new GetSerializedFieldTool());
 
             // 5. JsonRpcRouter
             var router = new JsonRpcRouter();
