@@ -1,9 +1,11 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Unichan.Editor.Server;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace Unichan.Editor.Protocol
 {
@@ -15,11 +17,13 @@ namespace Unichan.Editor.Protocol
     {
         private const string ProtocolVersion = "2025-03-26";
         private const string ServerName = "unichan";
-        private const string ServerVersion = "0.3.0";
+        private const string ServerVersion = "0.4.0";
 
         private readonly ToolRegistry _toolRegistry;
         private readonly MainThreadDispatcher _dispatcher;
         private readonly EditorStateGuard _stateGuard;
+        private readonly SlidingWindowRateLimiter _rateLimiter;
+        private readonly RequestLogger _logger;
 
         public McpProtocolHandler(ToolRegistry toolRegistry)
             : this(toolRegistry, null, null)
@@ -27,10 +31,18 @@ namespace Unichan.Editor.Protocol
         }
 
         public McpProtocolHandler(ToolRegistry toolRegistry, MainThreadDispatcher dispatcher, EditorStateGuard stateGuard)
+            : this(toolRegistry, dispatcher, stateGuard, null, null)
+        {
+        }
+
+        public McpProtocolHandler(ToolRegistry toolRegistry, MainThreadDispatcher dispatcher,
+            EditorStateGuard stateGuard, SlidingWindowRateLimiter rateLimiter, RequestLogger logger)
         {
             _toolRegistry = toolRegistry;
             _dispatcher = dispatcher;
             _stateGuard = stateGuard;
+            _rateLimiter = rateLimiter;
+            _logger = logger;
         }
 
         /// <summary>
@@ -157,7 +169,34 @@ namespace Unichan.Editor.Protocol
                 }
             }
 
+            // Rate limit check (tools/call only)
+            if (_rateLimiter != null && !_rateLimiter.TryAcquire())
+            {
+                var retryAfterMs = _rateLimiter.EstimatedRetryAfterMs();
+                _logger?.LogRateLimited(toolName, retryAfterMs);
+                return new JObject
+                {
+                    ["jsonrpc"] = "2.0",
+                    ["id"] = id?.DeepClone() ?? JValue.CreateNull(),
+                    ["error"] = new JObject
+                    {
+                        ["code"] = -32005,
+                        ["message"] = "Rate limit exceeded",
+                        ["data"] = new JObject
+                        {
+                            ["retryable"] = true,
+                            ["retryAfterMs"] = retryAfterMs
+                        }
+                    }
+                };
+            }
+
             var arguments = paramsObj?["arguments"] as JObject ?? new JObject();
+
+            // Log the incoming request
+            _logger?.LogRequest(toolName, arguments);
+
+            var sw = Stopwatch.StartNew();
 
             ToolResult toolResult;
             using (var cts = new CancellationTokenSource())
@@ -179,6 +218,11 @@ namespace Unichan.Editor.Protocol
                 }
             }
 
+            sw.Stop();
+
+            // Log the response
+            _logger?.LogResponse(toolName, sw.ElapsedMilliseconds);
+
             var resultObj = new JObject
             {
                 ["content"] = toolResult.Content ?? new JArray()
@@ -187,6 +231,10 @@ namespace Unichan.Editor.Protocol
             if (toolResult.IsError)
             {
                 resultObj["isError"] = true;
+                if (toolResult.Retryable == true)
+                {
+                    resultObj["retryable"] = true;
+                }
             }
 
             return JsonRpcRouter.CreateSuccessResponse(id, resultObj);

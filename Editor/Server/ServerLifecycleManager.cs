@@ -19,6 +19,7 @@ namespace Unichan.Editor.Server
     {
         private static HttpTransportServer _server;
         private static MainThreadDispatcher _dispatcher;
+        private static RequestLogger _logger;
         private static CancellationTokenSource _retryCts;
         private static int _currentPort;
 
@@ -78,6 +79,12 @@ namespace Unichan.Editor.Server
             }
 
             // Graceful shutdown sequence
+            if (_logger != null)
+            {
+                _logger.Dispose();
+                _logger = null;
+            }
+
             if (_dispatcher != null)
             {
                 _dispatcher.CancelAllPending();
@@ -203,14 +210,18 @@ namespace Unichan.Editor.Server
             toolRegistry.RegisterExecutable(new SetSerializedFieldTool());
             toolRegistry.RegisterExecutable(new GetSerializedFieldTool());
 
-            // 5. JsonRpcRouter
+            // 5. SlidingWindowRateLimiter + RequestLogger
+            var rateLimiter = new SlidingWindowRateLimiter();
+            _logger = new RequestLogger();
+
+            // 6. JsonRpcRouter
             var router = new JsonRpcRouter();
 
-            // 6. McpProtocolHandler (full constructor with dispatcher + stateGuard)
-            var protocolHandler = new McpProtocolHandler(toolRegistry, _dispatcher, stateGuard);
+            // 7. McpProtocolHandler (full constructor with dispatcher + stateGuard + rateLimiter + logger)
+            var protocolHandler = new McpProtocolHandler(toolRegistry, _dispatcher, stateGuard, rateLimiter, _logger);
             protocolHandler.RegisterHandlers(router);
 
-            // 7. HttpTransportServer (with auth)
+            // 8. HttpTransportServer (with auth)
             _server = new HttpTransportServer(port, router, authManager);
             _server.Start();
 
@@ -227,6 +238,12 @@ namespace Unichan.Editor.Server
 
         private static void CleanupFailedStart()
         {
+            if (_logger != null)
+            {
+                try { _logger.Dispose(); } catch { /* ignore */ }
+                _logger = null;
+            }
+
             if (_dispatcher != null)
             {
                 _dispatcher.Dispose();
@@ -260,6 +277,12 @@ namespace Unichan.Editor.Server
         private static void ShutdownServer()
         {
             CancelRetry();
+
+            if (_logger != null)
+            {
+                _logger.Dispose();
+                _logger = null;
+            }
 
             if (_dispatcher != null)
             {
