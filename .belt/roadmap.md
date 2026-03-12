@@ -53,11 +53,11 @@ unichan/
 **ゴール**: Claude Code から Unity シーンの情報を取得できる。メインスレッドディスパッチ、認証、ドメインリロード対策の基盤が動作。
 **完動品としての価値**: AI エージェントがシーンを「読む」ことができる。シーン理解に基づく会話が可能。
 
-- [ ] Task 1.1: MainThreadDispatcher の実装 — `ConcurrentQueue` + `EditorApplication.update` + `TaskCompletionSource` パターン。16ms フレーム時間制限、10秒タイムアウト、キュー長監視（100超過で警告）。ユニットテストを含む（依存: Task 0.3）
-- [ ] Task 1.2: 認証トークンとセキュリティ基盤 — `RandomNumberGenerator` でトークン生成、`EditorPrefs` + `.unichan-auth` ファイルに保存。`Authorization: Bearer {token}` ヘッダー検証。Origin 検証による DNS rebinding 対策。認証方式は `Authorization: Bearer` (RFC 6750) に統一する（依存: Task 0.3）
-- [ ] Task 1.3: ToolRegistry とエディタ状態ガード — `IMcpTool` インターフェース、Tool 登録・管理、`tools/list` 動的生成。`EditorStateGuard` でコンパイル中 / PlayMode 遷移中 / アセット更新中の操作拒否（`retryable: true`）。Prefab Isolation モード検出（依存: Task 0.3）
-- [ ] Task 1.4: get_hierarchy / get_gameobject_info Tool — `SceneManager.GetActiveScene().GetRootGameObjects()` から再帰ツリー構築。`depth`/`offset`/`limit` パラメータでページネーション。`get_gameobject_info` は全コンポーネント + SerializedField 一覧を返却（F-02「一覧取得」要件もこのツールで充足する）。ユニットテストを含む（依存: Task 1.1, Task 1.3）
-- [ ] Task 1.5: ドメインリロード対策 — 3層リカバリ: Layer 1 `beforeAssemblyReload` で graceful shutdown + 全アクティブ TCS のキャンセル + `EditorPrefs` 永続化、Layer 2 `[InitializeOnLoad]` + `delayCall` でプログレッシブリトライ (1s→2s→4s)、Layer 3 クライアント側再接続。ポート TIME_WAIT 時の別ポートフォールバック。認証トークン維持（依存: Task 1.1, Task 1.2）
+- [x] Task 1.1: MainThreadDispatcher の実装 — `ConcurrentQueue` + `EditorApplication.update` + `TaskCompletionSource` パターン。16ms フレーム時間制限、10秒タイムアウト、キュー長監視（100超過で警告）。ユニットテストを含む（依存: Task 0.3）
+- [x] Task 1.2: 認証トークンとセキュリティ基盤 — `RandomNumberGenerator` でトークン生成、`EditorPrefs` + `.unichan-auth` ファイルに保存。`Authorization: Bearer {token}` ヘッダー検証。Origin 検証による DNS rebinding 対策。認証方式は `Authorization: Bearer` (RFC 6750) に統一する（依存: Task 0.3）
+- [x] Task 1.3: ToolRegistry とエディタ状態ガード — `IMcpTool` インターフェース、Tool 登録・管理、`tools/list` 動的生成。`EditorStateGuard` でコンパイル中 / PlayMode 遷移中 / アセット更新中の操作拒否（`retryable: true`）。Prefab Isolation モード検出（依存: Task 0.3）
+- [x] Task 1.4: get_hierarchy / get_gameobject_info Tool — `SceneManager.GetActiveScene().GetRootGameObjects()` から再帰ツリー構築。`depth`/`offset`/`limit` パラメータでページネーション。`get_gameobject_info` は全コンポーネント + SerializedField 一覧を返却（F-02「一覧取得」要件もこのツールで充足する）。ユニットテストを含む（依存: Task 1.1, Task 1.3）
+- [x] Task 1.5: ドメインリロード対策 — 3層リカバリ: Layer 1 `beforeAssemblyReload` で graceful shutdown + 全アクティブ TCS のキャンセル + `EditorPrefs` 永続化、Layer 2 `[InitializeOnLoad]` + `delayCall` でプログレッシブリトライ (1s→2s→4s)、Layer 3 クライアント側再接続。ポート TIME_WAIT 時の別ポートフォールバック。認証トークン維持（依存: Task 1.1, Task 1.2）
 
 > **判定基準**: Claude Code から「現在のシーンの構成を教えて」と指示し、ヒエラルキー情報が返ること。
 

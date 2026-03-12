@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -18,6 +19,9 @@ namespace Unichan.Editor.Protocol
         private readonly Dictionary<string, Action<JObject>> _notificationHandlers =
             new Dictionary<string, Action<JObject>>();
 
+        private readonly Dictionary<string, Func<JObject, Task<JObject>>> _asyncRequestHandlers =
+            new Dictionary<string, Func<JObject, Task<JObject>>>();
+
         public void RegisterHandler(string method, Func<JObject, JObject> handler)
         {
             _requestHandlers[method] = handler;
@@ -26,6 +30,11 @@ namespace Unichan.Editor.Protocol
         public void RegisterNotificationHandler(string method, Action<JObject> handler)
         {
             _notificationHandlers[method] = handler;
+        }
+
+        public void RegisterAsyncHandler(string method, Func<JObject, Task<JObject>> handler)
+        {
+            _asyncRequestHandlers[method] = handler;
         }
 
         /// <summary>
@@ -106,6 +115,110 @@ namespace Unichan.Editor.Protocol
 
             // This is a request (has "id" field)
             var requestId = GetIdToken(request);
+
+            if (_requestHandlers.TryGetValue(method, out var handler))
+            {
+                try
+                {
+                    var result = handler(request);
+                    return (SerializeResponse(result), false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[unichan] Error handling method '{method}': {ex}");
+                    return (SerializeResponse(CreateErrorResponse(requestId, -32603, "Internal error")), false);
+                }
+            }
+
+            return (SerializeResponse(CreateErrorResponse(requestId, -32601, "Method not found")), false);
+        }
+
+        /// <summary>
+        /// Routes a raw JSON string to the appropriate handler asynchronously.
+        /// Async handlers take priority over sync handlers for the same method.
+        /// Sync handlers are wrapped with Task.FromResult for compatibility.
+        /// Returns (responseJson, isNotification).
+        /// </summary>
+        public async Task<(string responseJson, bool isNotification)> RouteAsync(string requestJson)
+        {
+            JToken parsed;
+            try
+            {
+                parsed = JToken.Parse(requestJson);
+            }
+            catch (JsonReaderException)
+            {
+                return (SerializeResponse(CreateErrorResponse(null, -32700, "Parse error")), false);
+            }
+
+            if (parsed.Type == JTokenType.Array)
+            {
+                return (SerializeResponse(CreateErrorResponse(null, -32600,
+                    "Invalid Request: batch requests are not supported in this version")), false);
+            }
+
+            if (parsed.Type != JTokenType.Object)
+            {
+                return (SerializeResponse(CreateErrorResponse(null, -32600, "Invalid Request")), false);
+            }
+
+            var request = (JObject)parsed;
+
+            var jsonrpcToken = request["jsonrpc"];
+            if (jsonrpcToken == null || jsonrpcToken.Type != JTokenType.String ||
+                jsonrpcToken.Value<string>() != "2.0")
+            {
+                var id = GetIdToken(request);
+                return (SerializeResponse(CreateErrorResponse(id, -32600,
+                    "Invalid Request: missing or invalid jsonrpc field")), false);
+            }
+
+            var methodToken = request["method"];
+            if (methodToken == null || methodToken.Type != JTokenType.String)
+            {
+                var id = GetIdToken(request);
+                return (SerializeResponse(CreateErrorResponse(id, -32600,
+                    "Invalid Request: missing or invalid method field")), false);
+            }
+
+            var method = methodToken.Value<string>();
+
+            bool isNotification = !request.ContainsKey("id");
+
+            if (isNotification)
+            {
+                if (_notificationHandlers.TryGetValue(method, out var notifHandler))
+                {
+                    try
+                    {
+                        notifHandler(request);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"[unichan] Error handling notification '{method}': {ex}");
+                    }
+                    return (null, true);
+                }
+
+                return (null, true);
+            }
+
+            var requestId = GetIdToken(request);
+
+            // Async handlers take priority over sync handlers
+            if (_asyncRequestHandlers.TryGetValue(method, out var asyncHandler))
+            {
+                try
+                {
+                    var result = await asyncHandler(request).ConfigureAwait(false);
+                    return (SerializeResponse(result), false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[unichan] Error handling method '{method}': {ex}");
+                    return (SerializeResponse(CreateErrorResponse(requestId, -32603, "Internal error")), false);
+                }
+            }
 
             if (_requestHandlers.TryGetValue(method, out var handler))
             {

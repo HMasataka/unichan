@@ -2,9 +2,11 @@ using System;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Unichan.Editor.Protocol;
+using Unichan.Editor.Security;
 using UnityEngine;
 
 namespace Unichan.Editor.Server
@@ -18,6 +20,7 @@ namespace Unichan.Editor.Server
         private readonly HttpListener _listener;
         private readonly CancellationTokenSource _cts;
         private readonly JsonRpcRouter _router;
+        private readonly AuthTokenManager _authManager;
         private readonly int _port;
         private Task _listenTask;
         private bool _disposed;
@@ -26,10 +29,20 @@ namespace Unichan.Editor.Server
         private const int MaxRequestBodySize = 1 * 1024 * 1024; // 1MB
         public bool IsRunning { get; private set; }
 
+        private static readonly Regex LocalhostOriginPattern =
+            new Regex(@"^http://(localhost|127\.0\.0\.1)(:\d+)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         public HttpTransportServer(int port, JsonRpcRouter router)
+            : this(port, router, null)
+        {
+            Debug.LogWarning("[unichan] Server created without authentication - use for testing only");
+        }
+
+        public HttpTransportServer(int port, JsonRpcRouter router, AuthTokenManager authManager)
         {
             _port = port;
             _router = router;
+            _authManager = authManager;
             _cts = new CancellationTokenSource();
             _listener = new HttpListener();
             _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
@@ -156,6 +169,33 @@ namespace Unichan.Editor.Server
                     return;
                 }
 
+                // Authentication check
+                if (_authManager != null)
+                {
+                    var authHeader = request.Headers["Authorization"];
+                    if (!_authManager.ValidateToken(authHeader))
+                    {
+                        Debug.LogWarning($"[unichan] Authentication failed from {request.RemoteEndPoint}");
+                        response.StatusCode = 401;
+                        response.AddHeader("WWW-Authenticate", "Bearer");
+                        response.Close();
+                        return;
+                    }
+                }
+
+                // Origin validation
+                var origin = request.Headers["Origin"];
+                if (origin != null)
+                {
+                    if (!string.Equals(origin, "null", StringComparison.Ordinal) &&
+                        !LocalhostOriginPattern.IsMatch(origin))
+                    {
+                        response.StatusCode = 403;
+                        response.Close();
+                        return;
+                    }
+                }
+
                 // Content-Type validation
                 var contentType = request.ContentType;
                 if (contentType == null ||
@@ -197,7 +237,7 @@ namespace Unichan.Editor.Server
                 }
 
                 // Route through JSON-RPC router
-                var (responseJson, isNotification) = _router.Route(body);
+                var (responseJson, isNotification) = await _router.RouteAsync(body).ConfigureAwait(false);
 
                 if (isNotification)
                 {
@@ -212,10 +252,38 @@ namespace Unichan.Editor.Server
                 var responseBytes = Encoding.UTF8.GetBytes(responseJson);
                 response.StatusCode = 200;
                 response.ContentType = "application/json";
+                response.AddHeader("X-Content-Type-Options", "nosniff");
+                response.AddHeader("Cache-Control", "no-store");
                 response.ContentLength64 = responseBytes.Length;
                 await response.OutputStream.WriteAsync(responseBytes, 0, responseBytes.Length)
                     .ConfigureAwait(false);
                 response.Close();
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    response.StatusCode = 503;
+                    response.AddHeader("Retry-After", "5");
+                    response.Close();
+                }
+                catch
+                {
+                    // Response may already be closed or in a bad state
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                try
+                {
+                    response.StatusCode = 503;
+                    response.AddHeader("Retry-After", "5");
+                    response.Close();
+                }
+                catch
+                {
+                    // Response may already be closed or in a bad state
+                }
             }
             catch (Exception ex)
             {

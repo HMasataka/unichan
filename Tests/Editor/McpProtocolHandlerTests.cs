@@ -45,13 +45,13 @@ namespace Unichan.Editor.Tests
         }
 
         [Test]
-        public void HandleInitialize_ReturnsServerVersionZeroPointOnePointZero()
+        public void HandleInitialize_ReturnsServerVersionZeroPointTwoPointZero()
         {
             var request = MakeRequest("initialize", 1);
 
             var response = _handler.HandleInitialize(request);
 
-            Assert.AreEqual("0.1.0", (string)response["result"]["serverInfo"]["version"]);
+            Assert.AreEqual("0.2.0", (string)response["result"]["serverInfo"]["version"]);
         }
 
         [Test]
