@@ -13,7 +13,7 @@ namespace Unichan.Editor.Server
 {
     /// <summary>
     /// HttpListener-based Streamable HTTP transport for MCP.
-    /// Listens on POST /mcp and delegates to JsonRpcRouter.
+    /// Listens on POST /mcp (Streamable HTTP) and GET /sse + POST /message (SSE fallback).
     /// </summary>
     internal sealed class HttpTransportServer : IDisposable
     {
@@ -21,6 +21,7 @@ namespace Unichan.Editor.Server
         private readonly CancellationTokenSource _cts;
         private readonly JsonRpcRouter _router;
         private readonly AuthTokenManager _authManager;
+        private readonly SseTransport _sseTransport;
         private readonly int _port;
         private Task _listenTask;
         private bool _disposed;
@@ -43,6 +44,7 @@ namespace Unichan.Editor.Server
             _port = port;
             _router = router;
             _authManager = authManager;
+            _sseTransport = new SseTransport(router);
             _cts = new CancellationTokenSource();
             _listener = new HttpListener();
             _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
@@ -78,6 +80,7 @@ namespace Unichan.Editor.Server
                 return;
 
             IsRunning = false;
+            _sseTransport?.CloseAllSessions();
 
             try
             {
@@ -108,6 +111,7 @@ namespace Unichan.Editor.Server
 
             _disposed = true;
             Stop();
+            _sseTransport?.Dispose();
             _cts.Dispose();
         }
 
@@ -150,26 +154,9 @@ namespace Unichan.Editor.Server
 
             try
             {
-                // Path routing: only /mcp is valid (spec requires POST /mcp only)
                 var path = request.Url.AbsolutePath;
-                bool isMcpPath = string.Equals(path, "/mcp", StringComparison.OrdinalIgnoreCase);
 
-                if (!isMcpPath)
-                {
-                    response.StatusCode = 404;
-                    response.Close();
-                    return;
-                }
-
-                // Method check: only POST is allowed on /mcp
-                if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
-                {
-                    response.StatusCode = 405;
-                    response.Close();
-                    return;
-                }
-
-                // Authentication check
+                // Authentication check (common to all paths)
                 if (_authManager != null)
                 {
                     var authHeader = request.Headers["Authorization"];
@@ -181,6 +168,50 @@ namespace Unichan.Editor.Server
                         response.Close();
                         return;
                     }
+                }
+
+                // Path routing
+                if (string.Equals(path, "/sse", StringComparison.OrdinalIgnoreCase))
+                {
+                    // SSE transport: GET /sse
+                    if (!string.Equals(request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+                    {
+                        response.StatusCode = 405;
+                        response.Close();
+                        return;
+                    }
+
+                    await _sseTransport.HandleSseConnectionAsync(context).ConfigureAwait(false);
+                    return;
+                }
+
+                if (string.Equals(path, "/message", StringComparison.OrdinalIgnoreCase))
+                {
+                    // SSE transport: POST /message
+                    if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+                    {
+                        response.StatusCode = 405;
+                        response.Close();
+                        return;
+                    }
+
+                    await _sseTransport.HandleMessageAsync(context).ConfigureAwait(false);
+                    return;
+                }
+
+                if (!string.Equals(path, "/mcp", StringComparison.OrdinalIgnoreCase))
+                {
+                    response.StatusCode = 404;
+                    response.Close();
+                    return;
+                }
+
+                // Streamable HTTP transport: POST /mcp
+                if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+                {
+                    response.StatusCode = 405;
+                    response.Close();
+                    return;
                 }
 
                 // Origin validation
