@@ -141,7 +141,20 @@ namespace Unichan.Editor.Tests
         }
 
         [Test]
-        public void Execute_SingleRoot_IncludesTag()
+        public void Execute_SingleRoot_IncludesTag_WhenIncludeTagTrue()
+        {
+            new GameObject("TestObject");
+
+            var args = new JObject { ["includeTag"] = true };
+            var result = _tool.ExecuteAsync(args, CancellationToken.None).Result;
+
+            var data = ParseResultData(result);
+            var gameObjects = (JArray)data["gameObjects"];
+            Assert.AreEqual("Untagged", (string)gameObjects[0]["tag"]);
+        }
+
+        [Test]
+        public void Execute_SingleRoot_ExcludesTag_WhenIncludeTagFalse()
         {
             new GameObject("TestObject");
 
@@ -149,7 +162,7 @@ namespace Unichan.Editor.Tests
 
             var data = ParseResultData(result);
             var gameObjects = (JArray)data["gameObjects"];
-            Assert.AreEqual("Untagged", (string)gameObjects[0]["tag"]);
+            Assert.IsNull(gameObjects[0]["tag"]);
         }
 
         [Test]
@@ -326,6 +339,35 @@ namespace Unichan.Editor.Tests
             var result = _tool.ExecuteAsync(null, CancellationToken.None).Result;
 
             Assert.IsFalse(result.IsError);
+        }
+
+        // -----------------------------------------------------------------------
+        // includeTag parameter in InputSchema
+        // -----------------------------------------------------------------------
+
+        [Test]
+        public void InputSchema_ContainsIncludeTagProperty()
+        {
+            var schema = _tool.InputSchema;
+            var properties = (JObject)schema["properties"];
+            Assert.IsNotNull(properties["includeTag"]);
+            Assert.AreEqual("boolean", (string)properties["includeTag"]["type"]);
+        }
+
+        // -----------------------------------------------------------------------
+        // Truncation
+        // -----------------------------------------------------------------------
+
+        [Test]
+        public void Execute_NoTruncation_DoesNotIncludeTruncatedField()
+        {
+            new GameObject("TestObject");
+
+            var result = _tool.ExecuteAsync(new JObject(), CancellationToken.None).Result;
+
+            var data = ParseResultData(result);
+            Assert.IsNull(data["truncated"]);
+            Assert.IsNull(data["truncatedAt"]);
         }
 
         // -----------------------------------------------------------------------
