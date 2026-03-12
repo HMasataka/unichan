@@ -66,9 +66,9 @@ unichan/
 **ゴール**: Claude Code から Unity シーンの GameObject/コンポーネント/SerializedField を操作できる。全操作が Undo 対応。
 **完動品としての価値**: AI エージェントがシーンを「読み書き」できる。シーン構築・コンポーネント設定・フィールド値設定が可能。
 
-- [ ] Task 2.1: GameObjectTools (F-01) — `create/delete/rename/reparent/duplicate_gameobject` の5操作。全操作で `Undo` API 使用、`Undo.SetCurrentGroupName("[unichan] ...")` でグループ化。`duplicate_gameobject` は `Object.Instantiate` + `Undo.RegisterCreatedObjectUndo` で実装。存在しないパスへのエラーハンドリング。ユニットテストを含む（依存: Task 1.1, Task 1.3）
-- [ ] Task 2.2: ComponentTools (F-02) — `add_component`, `remove_component` の2操作。型解決3段階: (1) `Type.GetType()` (2) `TypeCache.GetTypesDerivedFrom<Component>()` (3) レーベンシュタイン距離サジェスト。Undo 対応。**RequireComponent 制約チェック**: 削除対象が他コンポーネントに RequireComponent で参照されている場合はエラーを返す。**重複アタッチポリシー**: `DisallowMultipleComponent` 属性を持つ型は既存を返しスキップ、それ以外は重複追加を許可（Unity の標準挙動に準拠）。ユニットテストを含む（依存: Task 1.1, Task 1.3）
-- [ ] Task 2.3: SerializedFieldTools (F-03) — `set/get_serialized_field` の2操作。`SerializedObject` → `FindProperty` → 型別値設定 → `ApplyModifiedProperties`。対応9型: int, float, string, bool, enum, Vector2, Vector3, Vector4, Color。Undo 対応。**OnValidate() が呼ばれることを確認**（カスタム PropertyDrawer との整合性）。ユニットテストを含む（依存: Task 1.1, Task 1.3）
+- [x] Task 2.1: GameObjectTools (F-01) — `create/delete/rename/reparent/duplicate_gameobject` の5操作。全操作で `Undo` API 使用、`Undo.SetCurrentGroupName("[unichan] ...")` でグループ化。`duplicate_gameobject` は `Object.Instantiate` + `Undo.RegisterCreatedObjectUndo` で実装。存在しないパスへのエラーハンドリング。ユニットテストを含む（依存: Task 1.1, Task 1.3）
+- [x] Task 2.2: ComponentTools (F-02) — `add_component`, `remove_component` の2操作。型解決3段階: (1) `Type.GetType()` (2) `TypeCache.GetTypesDerivedFrom<Component>()` (3) レーベンシュタイン距離サジェスト。Undo 対応。**RequireComponent 制約チェック**: 削除対象が他コンポーネントに RequireComponent で参照されている場合はエラーを返す。**重複アタッチポリシー**: `DisallowMultipleComponent` 属性を持つ型は既存を返しスキップ、それ以外は重複追加を許可（Unity の標準挙動に準拠）。ユニットテストを含む（依存: Task 1.1, Task 1.3）
+- [x] Task 2.3: SerializedFieldTools (F-03) — `set/get_serialized_field` の2操作。`SerializedObject` → `FindProperty` → 型別値設定 → `ApplyModifiedProperties`。対応9型: int, float, string, bool, enum, Vector2, Vector3, Vector4, Color。Undo 対応。**OnValidate() が呼ばれることを確認**（カスタム PropertyDrawer との整合性）。ユニットテストを含む（依存: Task 1.1, Task 1.3）
 
 > **判定基準**: Claude Code に「Player に Rigidbody を追加して mass を 5 に設定して」と指示し実行される。Undo 1回で取り消せる。
 > **注意**: v0.3 完了時点ではレート制限が未実装。テスト/開発環境以外での利用は非推奨。
